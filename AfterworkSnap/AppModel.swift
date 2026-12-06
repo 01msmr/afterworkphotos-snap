@@ -352,8 +352,25 @@ final class AppModel {
                 Sounds.play("knock")   // the door didn't open
                 if let full, !names.isEmpty, let file = try? Filename.from(jpeg: full) { failedSend = (file, names[nameIndex]) }
                 phase = .failed
-                sign = Strings.t(.sendingError, language)
+                sign = failureSign(error)
+                #if DEBUG
+                print("send failed: \(error)")
+                #endif
             }
         }
+    }
+
+    /// A number and a short word for the LCD's sign, instead of the bare "SENDEFEHLER".
+    private func failureSign(_ error: Error) -> String {
+        let kind: SendFailure.Kind
+        switch error {
+        case UploadError.refused(let status, let text): kind = .http(status: status, text: text)
+        case UploadError.noSecret:                      kind = .noSecret
+        case let e as URLError:                         kind = .transport(code: e.code.rawValue)
+        case is SaveError:                              kind = .saveFailed
+        case is SnapError:                              kind = .badImage
+        default:                                        kind = .other
+        }
+        return SendFailure.sign(kind, language)
     }
 }
