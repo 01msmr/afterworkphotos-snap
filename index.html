@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>snap.afterworkphotos.com</title>
+<title data-k="title">snap.afterworkphotos.com</title>
 <meta name="color-scheme" content="dark light">
 <style>
   :root { --bg: #000; --fg: #ddd; --accent: #9db8ff; --link: #fff; --line: #888; }
@@ -13,7 +13,7 @@
   body { max-width: 60rem; margin: 3rem auto; padding: 0 1.25rem; }
   h1 { font-size: 2.2rem; font-weight: bold; text-align: center; margin: 0 0 1.5rem; white-space: nowrap; }
   h1 b { color: var(--accent); }
-  h1 span { color: var(--line); }
+  h1 .tld { color: var(--line); }
   /* wide: two columns as wide as the phone, centred; the header over the text, level with the phone's top */
   main { display: grid; grid-template-columns: 326px 326px; grid-template-rows: auto auto 1fr;
     column-gap: 4rem; justify-content: center; }
@@ -49,24 +49,38 @@
 </style>
 <body>
   <main>
-  <h1><b>snap</b>.afterworkphotos<span>.com</span></h1>
+  <h1><b data-k="h1a">snap</b><span data-k="h1b">.afterworkphotos</span><span class="tld" data-k="h1c">.com</span></h1>
   <div class="shots">
     <div class="phone">
     <i class="l action"></i><i class="l vol-up"></i><i class="l vol-down"></i>
     <i class="r side"></i>
-    <img src="img/app-awp20.jpg" alt="the app, just posted: rails and ivy in the viewfinder; name, town and date on the LCD; Gesendet.">
+    <img data-k="alt" src="img/app-awp20.jpg" alt="the app, just posted: rails and ivy in the viewfinder; name, town and date on the LCD; Gesendet.">
     </div>
   </div>
   <div class="desc">
-  <p>A personal camera, drawn as the back of one. One square in the viewfinder; press the
+  <p data-k="p1">A personal camera, drawn as the back of one. One square in the viewfinder; press the
     chrome release — the photographer reflected in its face — and the shot fires as you let
     go. Or say <i>snap</i>. A small LCD shows what the photo will carry — a name suggested
     by an AI (turn the drum for another), the town, the date. Slide to post: the print
     leaves the camera.</p>
-  <p>The photo goes to the library and, with its name and place inside it, to
+  <p data-k="p2">The photo goes to the library and, with its name and place inside it, to
     <a href="https://afterworkphotos.com">afterworkphotos.com</a>, where it hangs within a minute.</p>
-  <p>English and German, dark only. Not on the App Store.</p>
+  <p data-k="p3">English and German, dark only. Not on the App Store.</p>
   </div>
   </main>
+<script>
+// Texts edited in admin.php live in snap-content.json (not in git); without it the page is as written here.
+fetch('snap-content.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(c => {
+  if (!c) return;
+  for (const el of document.querySelectorAll('[data-k]')) {
+    const k = el.dataset.k, v = c[k];
+    if (typeof v !== 'string') continue;
+    if (k === 'alt') el.alt = v;
+    else if (k === 'title') document.title = v;
+    else if (k[0] === 'p') el.innerHTML = v;   // sanitised by admin.php on save
+    else el.textContent = v;
+  }
+}).catch(() => {});
+</script>
 </body>
 </html>
