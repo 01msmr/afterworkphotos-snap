@@ -41,6 +41,8 @@ final class AppModel {
     private var fetchID = 0
     private var saved = false               // already in the library — a retry must not add it twice
     private var pickedAssetID: String?      // the library asset behind an Upload-button photo — favourited once it is sent
+    private var failedSend: (file: String, name: String)?   // the name on the LCD when a send failed — offered once if the same photo comes up again
+    private var carriedName: String?                          // taken from `failedSend` for this photo; laid over its first suggestions
     private var placeDone = false           // the place lookup for this shot has finished (or there is none)
     private var previewTask: Task<Void, Never>?   // decodes `preview`; cancelled on retake/post-success
 #if DEBUG
@@ -154,6 +156,9 @@ final class AppModel {
     /// shared by the shutter and the Upload button.
     private func begin(with data: Data, fix: (Double, Double)?) {
         full = data
+        carriedName = nil
+        if let failed = failedSend, failed.file == (try? Filename.from(jpeg: data)) { carriedName = failed.name }
+        failedSend = nil   // once: whatever happens next, it is not offered again
         self.fix = fix
         date = TakenDate.from(jpeg: data)
         place = nil
@@ -203,7 +208,8 @@ final class AppModel {
         namingTask = Task {
             let got = await Namer.suggest(for: full, language: .en)   // the site captions in English, whatever the UI language
             guard myID == fetchID, !Task.isCancelled else { return }   // superseded or cancelled: do nothing
-            names = got; nameIndex = 0
+            (names, nameIndex) = NameCarryOver.apply(carriedName, to: got)
+            carriedName = nil   // only the first answer for this photo; the wheel's centre button gets fresh ones
             showIndex = true   // "[1] <name>" inverted at once, not just after the first manual step
             namingTask = nil
             naming = false
@@ -344,6 +350,7 @@ final class AppModel {
                 if phase == .sent { sign = nil; phase = .live }
             } catch {
                 Sounds.play("knock")   // the door didn't open
+                if let full, !names.isEmpty, let file = try? Filename.from(jpeg: full) { failedSend = (file, names[nameIndex]) }
                 phase = .failed
                 sign = Strings.t(.sendingError, language)
             }
