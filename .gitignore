@@ -5,7 +5,6 @@ DerivedData/
 AfterworkSnap/Secrets.xcconfig
 snap-secret.php
 .superpowers/
-snap-next-name.txt
 snap-admin.php
 snap-content.json
 snap-admin-attempts.json
