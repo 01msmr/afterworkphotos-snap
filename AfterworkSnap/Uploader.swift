@@ -2,11 +2,12 @@ import Foundation
 import SnapCore
 
 enum UploadError: LocalizedError {
-    case noSecret, refused(String)
+    case noSecret
+    case refused(status: Int, text: String)   // `text`: the endpoint's own one-line answer, "" if it gave none
     var errorDescription: String? {
         switch self {
-        case .noSecret:         "No upload secret on this phone."
-        case .refused(let why): why
+        case .noSecret:                       "No upload secret on this phone."
+        case .refused(let status, let text):  text.isEmpty ? "Server answered \(status)." : text
         }
     }
 }
@@ -27,7 +28,7 @@ enum Uploader {
             // else (a host's HTML error page) is just its status code.
             let text = String(decoding: body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             let plain = (http?.value(forHTTPHeaderField: "Content-Type") ?? "").hasPrefix("text/plain")
-            throw UploadError.refused(plain && !text.isEmpty && text.count <= 120 ? text : "Server answered \(code).")
+            throw UploadError.refused(status: code, text: plain && text.count <= 120 ? text : "")
         }
     }
 }

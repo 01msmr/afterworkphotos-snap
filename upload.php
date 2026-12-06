@@ -31,13 +31,35 @@ if (!preg_match('/^\d{8}-\d{6}\.jpg$/', $name)) answer(400, 'bad filename');
 
 $len = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
 if ($len > MAX_BYTES) answer(413, 'over 12 MB');
-$data = file_get_contents('php://input');
-if (strlen($data) > MAX_BYTES) answer(413, 'over 12 MB');
-if (strlen($data) < 100 || substr($data, 0, 3) !== "\xFF\xD8\xFF") answer(400, 'not a JPEG');
+
+// Stream the body: php://input -> base64 -> JSON in a temp file -> curl.
+// Peak memory stays at a few chunks however big the photo is (the old
+// file_get_contents + base64_encode + json_encode held it three times over).
+$in  = fopen('php://input', 'rb');
+$tmp = tmpfile();
+fwrite($tmp, '{"message":' . json_encode("photo $name") . ',"branch":' . json_encode(BRANCH) . ',"content":"');
+$enc  = stream_filter_append($tmp, 'convert.base64-encode', STREAM_FILTER_WRITE);
+$size = 0;
+while (!feof($in)) {
+    $chunk = fread($in, 65536);
+    if ($chunk === false || $chunk === '') break;
+    if ($size === 0 && substr($chunk, 0, 3) !== "\xFF\xD8\xFF") answer(400, 'not a JPEG');
+    $size += strlen($chunk);
+    if ($size > MAX_BYTES) answer(413, 'over 12 MB');
+    fwrite($tmp, $chunk);
+}
+fclose($in);
+if ($size < 100) answer(400, 'not a JPEG');
+stream_filter_remove($enc);                 // flushes the base64 padding
+fwrite($tmp, '"}');
+$total = fstat($tmp)['size'];
+rewind($tmp);
 
 $ch = curl_init('https://api.github.com/repos/' . REPO . '/contents/inbox/' . $name);
 curl_setopt_array($ch, [
-    CURLOPT_CUSTOMREQUEST  => 'PUT',
+    CURLOPT_UPLOAD         => true,         // PUT, body from CURLOPT_INFILE
+    CURLOPT_INFILE         => $tmp,
+    CURLOPT_INFILESIZE     => $total,
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 60,
     CURLOPT_HTTPHEADER     => [
@@ -46,16 +68,13 @@ curl_setopt_array($ch, [
         'X-GitHub-Api-Version: 2022-11-28',
         'User-Agent: afterworksnap-upload/1.0',
         'Content-Type: application/json',
+        'Expect:',
     ],
-    CURLOPT_POSTFIELDS => json_encode([
-        'message' => "photo $name",
-        'content' => base64_encode($data),
-        'branch'  => BRANCH,
-    ]),
 ]);
 $body = curl_exec($ch);
 $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 curl_close($ch);
+fclose($tmp);
 
 if ($code === 201) answer(201, "created inbox/$name");
 if ($code === 422) answer(200, "already there: inbox/$name");   // path exists, no sha given
