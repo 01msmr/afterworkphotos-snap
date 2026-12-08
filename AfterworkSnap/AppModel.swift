@@ -350,7 +350,7 @@ final class AppModel {
                 if phase == .sent { sign = nil; phase = .live }
             } catch {
                 Sounds.play("knock")   // the door didn't open
-                if let full, !names.isEmpty, let file = try? Filename.from(jpeg: full) { failedSend = (file, names[nameIndex]) }
+                if !names.isEmpty, let file = try? Filename.from(jpeg: full) { failedSend = (file, names[nameIndex]) }
                 phase = .failed
                 sign = failureSign(error)
                 #if DEBUG
