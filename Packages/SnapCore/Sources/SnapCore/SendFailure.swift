@@ -41,4 +41,28 @@ public enum SendFailure {
         case .other:      return de ? "E00 FEHLER" : "E00 ERROR"
         }
     }
+
+    /// The server's GitHub token is refused (expired, revoked, replaced): GitHub answered 401 to upload.php.
+    public static func isGitHubTokenRefused(_ kind: Kind) -> Bool {
+        if case .http(let status, let text) = kind { return status == 502 && text.contains("GitHub answered 401") }
+        return false
+    }
+
+    /// The token "afterworksnap upload" on github.com — where it is regenerated.
+    public static let tokenPageURL = URL(string: "https://github.com/settings/personal-access-tokens/18894029")!
+
+    public struct TokenPrompt: Equatable, Sendable {
+        public let title, message, open, cancel: String
+    }
+
+    public static func tokenPrompt(_ lang: Language) -> TokenPrompt {
+        switch lang {
+        case .de: TokenPrompt(title: "GitHub-Token abgelaufen",
+                              message: "GitHub lehnt das Token des Servers ab (401). Auf GitHub neu erzeugen und in snap-secret.php eintragen. Die Seite jetzt öffnen?",
+                              open: "GitHub öffnen", cancel: "Abbrechen")
+        case .en: TokenPrompt(title: "GitHub token expired",
+                              message: "GitHub refuses the server's token (401). Regenerate it on GitHub and put it into snap-secret.php. Open the page now?",
+                              open: "Open GitHub", cancel: "Cancel")
+        }
+    }
 }

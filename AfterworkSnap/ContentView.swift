@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var model = AppModel()
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @AppStorage("panelOnLeft") private var panelOnLeft = false
     @State private var pickedItem: PhotosPickerItem?
 
@@ -165,6 +166,10 @@ struct ContentView: View {
         .onOpenURL { _ in model.takeShared() }   // afterworksnap://picked, from the share extension
         .onChange(of: scenePhase) { if scenePhase == .active { model.takeShared() } }   // opened by hand after a share
         .onAppear { model.start() }
+        .alert(SendFailure.tokenPrompt(model.language).title, isPresented: $model.tokenPrompt) {
+            Button(SendFailure.tokenPrompt(model.language).open) { openURL(SendFailure.tokenPageURL) }
+            Button(SendFailure.tokenPrompt(model.language).cancel, role: .cancel) {}
+        } message: { Text(SendFailure.tokenPrompt(model.language).message) }
         .onDisappear { model.stop() }
     }
 }

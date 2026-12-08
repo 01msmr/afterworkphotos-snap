@@ -47,4 +47,20 @@ import Testing
                      SendFailure.sign(.transport(code: -1009), .de)]
         for s in signs { #expect(s.count <= 16) }
     }
+
+    @Test func onlyGitHubsRefusalOfTheTokenOffersTheTokenPage() {
+        #expect(SendFailure.isGitHubTokenRefused(.http(status: 502, text: "GitHub answered 401")))
+        #expect(!SendFailure.isGitHubTokenRefused(.http(status: 502, text: "GitHub answered 403")))
+        #expect(!SendFailure.isGitHubTokenRefused(.http(status: 401, text: "wrong secret")))
+        #expect(!SendFailure.isGitHubTokenRefused(.http(status: 502, text: "")))
+        #expect(!SendFailure.isGitHubTokenRefused(.transport(code: -1009)))
+        #expect(!SendFailure.isGitHubTokenRefused(.other))
+    }
+
+    @Test func theTokenPromptSpeaksBothLanguagesAndPointsAtTheTokensPage() {
+        let de = SendFailure.tokenPrompt(.de), en = SendFailure.tokenPrompt(.en)
+        #expect(de.title != en.title && de.open != en.open && de.cancel != en.cancel)
+        #expect(!de.message.isEmpty && !en.message.isEmpty)
+        #expect(SendFailure.tokenPageURL.absoluteString == "https://github.com/settings/personal-access-tokens/18894029")
+    }
 }

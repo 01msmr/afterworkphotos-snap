@@ -18,6 +18,7 @@ final class AppModel {
 
     let language = Language.from(systemCode: Locale.preferredLanguages.first ?? "en")
     private(set) var phase: Phase = .live
+    var tokenPrompt = false                 // the server's GitHub token was refused: ask whether to open its page
     private(set) var full: Data?            // the capture, uncropped, with its EXIF
     private(set) var preview: UIImage?      // decoded once, shown until retake or the post eject
     private(set) var ejecting = false       // the print sliding out of the viewfinder after post fires
@@ -352,7 +353,9 @@ final class AppModel {
                 Sounds.play("knock")   // the door didn't open
                 if !names.isEmpty, let file = try? Filename.from(jpeg: full) { failedSend = (file, names[nameIndex]) }
                 phase = .failed
-                sign = failureSign(error)
+                let kind = failureKind(error)
+                sign = SendFailure.sign(kind, language)
+                tokenPrompt = SendFailure.isGitHubTokenRefused(kind)   // asks once; the LCD keeps the code
                 #if DEBUG
                 print("send failed: \(error)")
                 #endif
@@ -360,8 +363,8 @@ final class AppModel {
         }
     }
 
-    /// A number and a short word for the LCD's sign, instead of the bare "SENDEFEHLER".
-    private func failureSign(_ error: Error) -> String {
+    /// What went wrong, for the LCD's sign (a number and a short word) and for the token prompt.
+    private func failureKind(_ error: Error) -> SendFailure.Kind {
         let kind: SendFailure.Kind
         switch error {
         case UploadError.refused(let status, let text): kind = .http(status: status, text: text)
@@ -371,6 +374,6 @@ final class AppModel {
         case is SnapError:                              kind = .badImage
         default:                                        kind = .other
         }
-        return SendFailure.sign(kind, language)
+        return kind
     }
 }
